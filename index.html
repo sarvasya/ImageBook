@@ -411,6 +411,44 @@
   .file-list .rm { color: var(--danger); border-color: var(--danger); }
   .file-list .rm:hover { background: #ffebee; }
 
+  /* History panel */
+  .history-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; flex-wrap: wrap; }
+  .history-count { font-family: var(--mono); font-size: 12px; color: var(--border); }
+  .history-list { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .history-item {
+    display: flex; align-items: center; gap: 14px;
+    background: var(--panel); border: 1px solid var(--panel-alt);
+    border-radius: 12px; padding: 10px 14px;
+  }
+  .history-thumb {
+    width: 48px; height: 48px; border-radius: 8px; flex-shrink: 0;
+    object-fit: cover; border: 1px solid var(--panel-alt);
+    background: repeating-conic-gradient(var(--panel-alt) 0% 25%, transparent 0% 50%) 50% / 10px 10px;
+    background-color: var(--bg);
+  }
+  .history-thumb.placeholder {
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 10px; color: var(--border);
+    text-align: center; line-height: 1.2; padding: 2px;
+  }
+  .history-body { flex: 1; min-width: 0; }
+  .history-top-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .history-tool {
+    font-family: var(--mono); font-size: 10px; text-transform: uppercase;
+    letter-spacing: 0.04em; color: var(--cyan); background: var(--cyan-container);
+    color: var(--on-cyan-container); padding: 2px 8px; border-radius: 100px; flex-shrink: 0;
+  }
+  .history-label { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .history-meta { font-family: var(--mono); font-size: 11px; color: var(--border); margin-top: 2px; }
+  .history-time { font-family: var(--mono); font-size: 11px; color: var(--border); white-space: nowrap; }
+  .history-item .rm {
+    padding: 4px 10px; font-size: 12px; border-radius: 100px;
+    color: var(--danger); border-color: var(--danger); background: transparent; box-shadow: none;
+    flex-shrink: 0;
+  }
+  .history-item .rm:hover { background: #ffebee; }
+  .history-empty { color: var(--border); font-size: 14px; padding: 8px 0; }
+
   footer {
     grid-column: 1 / -1;
     border-top: 1px solid var(--panel-alt);
@@ -443,6 +481,8 @@
     .row { flex-direction: column; align-items: stretch; }
     .field { min-width: 100%; }
     button { width: 100%; justify-content: center; }
+
+    .history-item { flex-wrap: wrap; }
   }
 </style>
 </head>
@@ -475,6 +515,7 @@
       <li class="tool-item" data-panel="pdf"><span class="frame-no">08</span><span class="tool-name">PDF Merge</span></li>
       <li class="tool-item" data-panel="shorturl"><span class="frame-no">09</span><span class="tool-name">Short URL</span></li>
       <li class="tool-item" data-panel="qrcode"><span class="frame-no">10</span><span class="tool-name">QR Code</span></li>
+      <li class="tool-item" data-panel="history"><span class="frame-no">11</span><span class="tool-name">History</span></li>
     </ul>
   </nav>
 
@@ -720,6 +761,19 @@
       </div>
     </section>
 
+    <!-- 11 HISTORY -->
+    <section class="panel" id="panel-history">
+      <div class="panel-head"><span class="frame-no">11</span><h1 class="panel-title">History</h1></div>
+      <p class="panel-sub">A local log of what you've made with every tool above, cached in this browser's storage — it stays on reload, but never leaves this device.</p>
+      <div class="card">
+        <div class="history-toolbar">
+          <span class="history-count" id="historyCount">0 entries</span>
+          <button class="ghost" id="historyClear">Clear history</button>
+        </div>
+        <ul class="history-list" id="historyList"></ul>
+      </div>
+    </section>
+
   </main>
 
   <footer>
@@ -905,6 +959,7 @@ document.querySelectorAll('.tool-item').forEach(item=>{
     document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
     item.classList.add('active');
     document.getElementById('panel-'+item.dataset.panel).classList.add('active');
+    if(item.dataset.panel === 'history') renderHistory();
   });
 });
 
@@ -950,6 +1005,112 @@ function setStatus(id, msg, cls){
   el.className = 'status'+(cls?(' '+cls):'');
 }
 
+/* ---------------- HISTORY (local cache via localStorage) ---------------- */
+/* Every tool below calls addHistoryEntry() once an action succeeds. Entries are cached in
+   localStorage — so the log survives reloads and tab closes, but never leaves this browser —
+   and are capped at HISTORY_MAX so the cache doesn't grow without bound. */
+const HISTORY_KEY = 'imageroom_history';
+const HISTORY_MAX = 60;
+const HISTORY_TOOL_ICON = {
+  'Generate':'GEN', 'Enhance':'ENH', 'Crop':'CRP', 'Resize':'RSZ', 'Compress':'CMP',
+  'Remove BG':'BG', 'Vectorize':'VEC', 'PDF Merge':'PDF', 'Short URL':'URL', 'QR Code':'QR'
+};
+
+function loadHistory(){
+  try{ return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); }
+  catch(e){ return []; }
+}
+function saveHistory(list){
+  try{ localStorage.setItem(HISTORY_KEY, JSON.stringify(list)); }
+  catch(e){ /* storage full or unavailable — cache is best-effort, keep going */ }
+}
+function makeThumb(source, maxSize){
+  maxSize = maxSize || 64;
+  try{
+    const sw = source.naturalWidth || source.width;
+    const sh = source.naturalHeight || source.height;
+    if(!sw || !sh) return null;
+    const scale = Math.min(1, maxSize / Math.max(sw, sh));
+    const w = Math.max(1, Math.round(sw*scale));
+    const h = Math.max(1, Math.round(sh*scale));
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    c.getContext('2d').drawImage(source, 0, 0, w, h);
+    return c.toDataURL('image/jpeg', 0.6);
+  }catch(e){ return null; }
+}
+function addHistoryEntry(tool, label, thumb, meta){
+  const list = loadHistory();
+  list.push({
+    id: Date.now() + '-' + Math.random().toString(36).slice(2,7),
+    tool: tool,
+    label: label || '',
+    meta: meta || '',
+    thumb: thumb || null,
+    time: Date.now()
+  });
+  while(list.length > HISTORY_MAX) list.shift();
+  saveHistory(list);
+  renderHistory();
+}
+function formatHistoryTime(ts){
+  const d = new Date(ts);
+  const now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  const time = d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+  return sameDay ? time : d.toLocaleDateString([], {month:'short', day:'numeric'}) + ' ' + time;
+}
+function renderHistory(){
+  const list = loadHistory().slice().reverse();
+  const container = document.getElementById('historyList');
+  const count = document.getElementById('historyCount');
+  count.textContent = list.length + (list.length===1 ? ' entry' : ' entries') + ' cached locally';
+  if(!list.length){
+    container.innerHTML = '<li class="history-empty">Nothing yet — actions from every tool will show up here.</li>';
+    return;
+  }
+  container.innerHTML = '';
+  list.forEach(entry=>{
+    const li = document.createElement('li');
+    li.className = 'history-item';
+
+    let thumbHtml;
+    if(entry.thumb){
+      thumbHtml = `<img class="history-thumb" src="${entry.thumb}" alt="">`;
+    }else{
+      const icon = HISTORY_TOOL_ICON[entry.tool] || '•';
+      thumbHtml = `<div class="history-thumb placeholder">${icon}</div>`;
+    }
+
+    const safeLabel = (entry.label || '(untitled)').replace(/</g,'&lt;');
+    const safeMeta = (entry.meta || '').replace(/</g,'&lt;');
+
+    li.innerHTML = `
+      ${thumbHtml}
+      <div class="history-body">
+        <div class="history-top-row">
+          <span class="history-tool">${entry.tool}</span>
+          <span class="history-label">${safeLabel}</span>
+        </div>
+        ${safeMeta ? `<div class="history-meta">${safeMeta}</div>` : ''}
+      </div>
+      <span class="history-time">${formatHistoryTime(entry.time)}</span>
+      <button class="ghost rm" data-id="${entry.id}">✕</button>
+    `;
+    li.querySelector('.rm').addEventListener('click', ()=>{
+      const remaining = loadHistory().filter(e=>e.id !== entry.id);
+      saveHistory(remaining);
+      renderHistory();
+    });
+    container.appendChild(li);
+  });
+}
+document.getElementById('historyClear').addEventListener('click', ()=>{
+  saveHistory([]);
+  renderHistory();
+});
+renderHistory();
+
 /* ---------------- 01 GENERATE ---------------- */
 document.getElementById('genBtn').addEventListener('click', async ()=>{
   const prompt = document.getElementById('genPrompt').value.trim();
@@ -966,6 +1127,9 @@ document.getElementById('genBtn').addEventListener('click', async ()=>{
     const blob = await res.blob();
     const objUrl = URL.createObjectURL(blob);
     const img = document.getElementById('genImg');
+    img.onload = ()=>{
+      addHistoryEntry('Generate', prompt, makeThumb(img), `${w}×${h}, seed ${seed}`);
+    };
     img.src = objUrl;
     document.getElementById('genPreviewWrap').style.display='flex';
     document.getElementById('genDownload').onclick = ()=>downloadURL(objUrl, 'generated.png');
@@ -977,8 +1141,9 @@ document.getElementById('genBtn').addEventListener('click', async ()=>{
 
 /* ---------------- 02 ENHANCE ---------------- */
 (function(){
-  let sourceImg = null;
+  let sourceImg = null, sourceName = '';
   setupDropzone('enhanceDrop','enhanceInput', async (files)=>{
+    sourceName = files[0].name;
     const {img,url} = await fileToImage(files[0]);
     sourceImg = img;
     document.getElementById('enhanceOrig').src = url;
@@ -1032,7 +1197,15 @@ document.getElementById('genBtn').addEventListener('click', async ()=>{
     const sharp = parseInt(document.getElementById('eSharp').value,10);
     if(sharp>0) applyConvolution(ctx, canvas, sharpenKernel(sharp));
   }
-  document.getElementById('enhanceApply').addEventListener('click', renderEnhance);
+  document.getElementById('enhanceApply').addEventListener('click', ()=>{
+    renderEnhance();
+    const canvas = document.getElementById('enhanceCanvas');
+    const b = document.getElementById('eBright').value;
+    const c = document.getElementById('eContrast').value;
+    const s = document.getElementById('eSat').value;
+    const sharp = document.getElementById('eSharp').value;
+    addHistoryEntry('Enhance', sourceName, makeThumb(canvas), `b${b} c${c} s${s} sharp${sharp}`);
+  });
   document.getElementById('enhanceDownload').addEventListener('click', ()=>{
     downloadCanvas(document.getElementById('enhanceCanvas'),'enhanced.png');
   });
@@ -1040,8 +1213,9 @@ document.getElementById('genBtn').addEventListener('click', async ()=>{
 
 /* ---------------- 03 CROP ---------------- */
 (function(){
-  let cropper = null;
+  let cropper = null, sourceName = '';
   setupDropzone('cropDrop','cropInput', async (files)=>{
+    sourceName = files[0].name;
     const {url} = await fileToImage(files[0]);
     const stage = document.getElementById('cropStage');
     stage.style.display='block';
@@ -1063,6 +1237,7 @@ document.getElementById('genBtn').addEventListener('click', async ()=>{
     target.width = resultCanvas.width; target.height = resultCanvas.height;
     target.getContext('2d').drawImage(resultCanvas,0,0);
     document.getElementById('cropPreviewWrap').style.display='flex';
+    addHistoryEntry('Crop', sourceName, makeThumb(target), `${target.width}×${target.height}`);
   });
   document.getElementById('cropDownload').addEventListener('click', ()=>{
     downloadCanvas(document.getElementById('cropResultCanvas'),'cropped.png');
@@ -1071,8 +1246,9 @@ document.getElementById('genBtn').addEventListener('click', async ()=>{
 
 /* ---------------- 04 RESIZE ---------------- */
 (function(){
-  let sourceImg = null, ratio = 1;
+  let sourceImg = null, ratio = 1, sourceName = '';
   setupDropzone('resizeDrop','resizeInput', async (files)=>{
+    sourceName = files[0].name;
     const {img} = await fileToImage(files[0]);
     sourceImg = img;
     ratio = img.naturalWidth / img.naturalHeight;
@@ -1100,6 +1276,7 @@ document.getElementById('genBtn').addEventListener('click', async ()=>{
     canvas.getContext('2d').drawImage(sourceImg,0,0,w,h);
     document.getElementById('resizePreviewWrap').style.display='flex';
     setStatus('resizeStatus', `Resized to ${w} × ${h}px`, 'done');
+    addHistoryEntry('Resize', sourceName, makeThumb(canvas), `${w}×${h}`);
   });
   document.getElementById('resizeDownload').addEventListener('click', ()=>{
     downloadCanvas(document.getElementById('resizeCanvas'),'resized.png');
@@ -1108,12 +1285,13 @@ document.getElementById('genBtn').addEventListener('click', async ()=>{
 
 /* ---------------- 05 COMPRESS ---------------- */
 (function(){
-  let sourceImg = null, origBytes = 0;
+  let sourceImg = null, origBytes = 0, sourceName = '';
   document.getElementById('cQuality').addEventListener('input', (e)=>{
     document.getElementById('cQualVal').textContent = e.target.value;
   });
   setupDropzone('compressDrop','compressInput', async (files)=>{
     const file = files[0];
+    sourceName = file.name;
     origBytes = file.size;
     const {img,url} = await fileToImage(file);
     sourceImg = img;
@@ -1134,6 +1312,7 @@ document.getElementById('genBtn').addEventListener('click', async ()=>{
         humanSize(blob.size) + `  (${Math.round((1-blob.size/origBytes)*100)}% smaller)`;
       canvas._lastBlob = blob;
       canvas._lastExt = format==='image/webp'?'webp':'jpg';
+      addHistoryEntry('Compress', sourceName, makeThumb(canvas), `${humanSize(origBytes)} → ${humanSize(blob.size)}`);
     }, format, quality);
     setStatus('compressStatus','Compressed.','done');
   });
@@ -1148,6 +1327,7 @@ document.getElementById('genBtn').addEventListener('click', async ()=>{
 (function(){
   setupDropzone('bgDrop','bgInput', async (files)=>{
     const file = files[0];
+    const sourceName = file.name;
     const {url} = await fileToImage(file);
     document.getElementById('bgOrig').src = url;
     document.getElementById('bgPreviewWrap').style.display='flex';
@@ -1160,7 +1340,11 @@ document.getElementById('genBtn').addEventListener('click', async ()=>{
         }
       });
       const outUrl = URL.createObjectURL(resultBlob);
-      document.getElementById('bgResult').src = outUrl;
+      const resultImg = document.getElementById('bgResult');
+      resultImg.onload = ()=>{
+        addHistoryEntry('Remove BG', sourceName, makeThumb(resultImg), '');
+      };
+      resultImg.src = outUrl;
       document.getElementById('bgDownload').onclick = ()=>downloadURL(outUrl,'no-background.png');
       setStatus('bgStatus','Done.','done');
     }catch(err){
@@ -1171,8 +1355,9 @@ document.getElementById('genBtn').addEventListener('click', async ()=>{
 
 /* ---------------- 07 VECTORIZE ---------------- */
 (function(){
-  let sourceImg = null;
+  let sourceImg = null, sourceName = '';
   setupDropzone('vecDrop','vecInput', async (files)=>{
+    sourceName = files[0].name;
     const {img,url} = await fileToImage(files[0]);
     sourceImg = img;
     document.getElementById('vecOrig').src = url;
@@ -1194,6 +1379,7 @@ document.getElementById('genBtn').addEventListener('click', async ()=>{
         document.getElementById('vecResult').innerHTML = svgStr;
         document.getElementById('vecResult')._svg = svgStr;
         setStatus('vecStatus','Done.','done');
+        addHistoryEntry('Vectorize', sourceName, makeThumb(sourceImg), preset);
       }catch(err){
         setStatus('vecStatus','Failed: '+err.message,'error');
       }
@@ -1250,6 +1436,7 @@ document.getElementById('genBtn').addEventListener('click', async ()=>{
       const blob = new Blob([outBytes], {type:'application/pdf'});
       downloadURL(URL.createObjectURL(blob), 'merged.pdf');
       setStatus('pdfStatus','Merged '+files.length+' files. Download started.','done');
+      addHistoryEntry('PDF Merge', files.length+' files', null, files.map(f=>f.name).join(', '));
     }catch(err){
       setStatus('pdfStatus','Failed: '+err.message,'error');
     }
@@ -1289,6 +1476,7 @@ document.getElementById('genBtn').addEventListener('click', async ()=>{
     document.getElementById('suOut').textContent = 'imageroom.local/s/' + code;
     setStatus('suStatus','Shortened — stored locally in this browser, not on a server.','done');
     renderList();
+    addHistoryEntry('Short URL', url, null, 'imageroom.local/s/'+code);
   });
   document.getElementById('suCopy').addEventListener('click', ()=>{
     const text = document.getElementById('suOut').textContent;
@@ -1319,6 +1507,8 @@ document.getElementById('genBtn').addEventListener('click', async ()=>{
       setTimeout(()=>{
         dlBtn.disabled = false;
         setStatus('qrStatus', `Done — ${size}×${size}px QR code.`, 'done');
+        const canvas = holder.querySelector('canvas');
+        addHistoryEntry('QR Code', text, canvas ? makeThumb(canvas) : null, `${size}×${size}, level ${level}`);
       }, 60);
     }catch(err){
       setStatus('qrStatus','Could not generate a QR code for that input.','error');
