@@ -1,63 +1,49 @@
-# 📘 ImageBook
+# ImageRoom
 
-> A fast, browser-native toolkit for everyday image and PDF processing. 
+A browser-native image & PDF toolkit. Everything runs client-side — no backend, no uploads, no API keys. Open `imageroom.html` in a browser and go.
 
-ImageBook is a lightweight, single-file web application that brings a suite of powerful editing tools directly to your browser. Built with **Material Design 3 (M3)** principles, it features a responsive layout, a dynamic Light/Dark mode, and a vibrant Cyan theme. 
+## Live Link
 
-Crucially, **almost all processing happens 100% locally on your device**. No files are ever uploaded to a backend server, ensuring complete privacy and blazing-fast performance.
+🚀 **Try ImageRoom live:** https://imagebook-xuig.onrender.com
 
----
+## Tools
 
-## ✨ Features
+| # | Tool | What it does |
+|---|------|---------------|
+| 01 | **Generate** | Text-to-image via Pollinations.ai (no key required) |
+| 02 | **Enhance** | Brightness, contrast, saturation, and a sharpen convolution, rendered live on canvas |
+| 03 | **Crop** | Drag-to-select cropping with fixed aspect-ratio presets (Cropper.js) |
+| 04 | **Resize** | Scale to exact dimensions, with optional locked aspect ratio |
+| 05 | **Compress** | Re-encode as JPEG/WebP at a chosen quality to shrink file size |
+| 06 | **Remove BG** | Client-side background removal via `@imgly/background-removal` (downloads a ~40MB model on first run) |
+| 07 | **Vectorize** | Raster-to-SVG tracing with ImageTracer.js |
+| 08 | **PDF Merge** | Combine multiple PDFs, reorder before merging, via pdf-lib |
+| 09 | **Short URL** | Generates a short code for a URL — mapping is stored in this browser only, not a real redirect service |
+| 10 | **QR Code** | Encode text/URLs into a scannable QR code (qrcodejs) |
+| 11 | **History** | A local, cached log of actions across every tool above (see below) |
 
-ImageBook packs 8 distinct tools into a single, unified interface:
+## History (local cache)
 
-### 🖼️ Image Tools
-*   **AI Image Generator:** A text-to-image engine featuring a custom "Art Style" injector (Painted Anime, Cinematic, Cyberpunk, etc.). Powered by the open `pollinations.ai` endpoint.
-*   **Enhance:** Apply live matrix convolutions and CSS filters to adjust Brightness, Contrast, Saturation, and Sharpening on an HTML5 Canvas.
-*   **Crop:** Visually frame and crop images with freeform or locked aspect ratios (1:1, 16:9, 4:3, etc.).
-*   **Resize:** Scale images to exact pixel dimensions with an aspect-ratio lock to prevent distortion.
-*   **Compress:** Re-encode images into lightweight JPEGs or WebPs with an adjustable quality slider to drastically shrink file sizes.
-*   **Remove Background:** Runs a machine-learning segmentation model *entirely in your browser* to cleanly strip backgrounds from subjects.
-*   **Vectorize:** Trace raster graphics (PNG/JPG) and convert them into infinitely scalable, detailed SVG paths.
+Every successful action — a generated image, an exported crop, a merged PDF, a shortened link, a generated QR code, etc. — is logged to the **History** tab. Each entry stores a small thumbnail (where applicable), the tool used, a short label, a few details, and a timestamp.
 
-### 📄 PDF Tools
-*   **PDF Merger:** Drag, drop, rearrange, and seamlessly combine multiple PDF documents into a single file.
+- Cached in `localStorage` under the key `imageroom_history`, capped at the 60 most recent entries.
+- Persists across reloads and browser restarts, but stays on this device — nothing is sent anywhere.
+- Entries can be removed individually, or cleared all at once from the History tab.
 
----
+## Theming
 
-## 🎨 UI/UX Highlights
+A single "seed color" (top-right swatch) drives a full Material 3-style dynamic color scheme — primary, secondary, tertiary, and surface tones — computed in HSL and applied as CSS custom properties. Works in both light and dark mode (toggle via the 🌓 button). Theme, seed color, short-URL mappings, and action history are all persisted in `localStorage`.
 
-*   **Material Design 3:** Features modern M3 components including pill-shaped buttons, outlined input fields, and rich interactive states.
-*   **Light & Dark Mode:** A toggleable theme that saves your preference locally (`localStorage`) for your next visit.
-*   **Fully Responsive:** The application gracefully degrades from a desktop sidebar layout to a swipeable top-navigation bar on mobile devices, ensuring usability on screens of all sizes.
+## Tech stack
 
----
+- Vanilla HTML/CSS/JS, no build step
+- [Cropper.js](https://github.com/fengyuanchen/cropperjs) — cropping
+- [pdf-lib](https://pdf-lib.js.org/) — PDF merging
+- [ImageTracer.js](https://github.com/jankovicsandras/imagetracerjs) — vectorization
+- [qrcodejs](https://github.com/davidshimjs/qrcodejs) — QR codes
+- [@imgly/background-removal](https://github.com/imgly/background-removal-js) — background removal
+- [Pollinations.ai](https://pollinations.ai/) — image generation
 
-## 🚀 Getting Started
+## Privacy
 
-ImageBook requires **zero build steps, zero dependencies, and zero backend infrastructure**. 
-
-1. **Clone or Download** this repository.
-2. Open `index.html` in any modern web browser (Chrome, Firefox, Edge, Safari).
-3. Start editing!
-
----
-
-## 🛠️ Tech Stack & Libraries
-
-This project is built using standard HTML, CSS, and Vanilla JavaScript. It leverages the following open-source libraries via CDN:
-
-*   **[Cropper.js](https://fengyuanchen.github.io/cropperjs/)** – For robust image cropping.
-*   **[PDF-lib](https://pdf-lib.js.org/)** – For reading, modifying, and merging PDF arrays locally.
-*   **[ImageTracer.js](https://github.com/jankovicsandras/imagetracerjs)** – For raster-to-SVG vectorization.
-*   **[@imgly/background-removal](https://github.com/imgly/background-removal-js)** – For client-side AI background segmentation via WebAssembly/ONNX.
-*   **[Pollinations.ai](https://pollinations.ai/)** – For the open API text-to-image generation.
-
----
-
-## 🔒 Privacy & Security
-
-With the exception of the **AI Image Generator** (which sends your text prompt to Pollinations.ai to generate the image), **no user data ever leaves your device**. 
-
-Enhancing, cropping, resizing, compressing, background removal, vectorizing, and PDF merging are all executed locally in your browser's memory using Canvas APIs, WebAssembly, and ArrayBuffers.
+All image/PDF processing happens locally in the browser. The only network calls are to the Pollinations.ai image-generation endpoint (tool 01) and to fetch the background-removal model on first use (tool 06) — everything else never leaves the page.
