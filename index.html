@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ImageRoom — Image &amp; PDF Toolkit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css">
+<style>
+  /* ---------- Material 3 Color Tokens ---------- */
+  :root {
+    /* DEFAULT (LIGHT) */
+    --md-sys-color-primary: #006874; /* Cyan */
+    --md-sys-color-on-primary: #ffffff;
+    --md-sys-color-primary-container: #97f0ff;
+    --md-sys-color-on-primary-container: #001f24;
+    --md-sys-color-surface: #f8fdff;
+    --md-sys-color-on-surface: #191c1d;
+    --md-sys-color-surface-container: #f0f4f4;
+    --md-sys-color-surface-container-high: #e4e9ea;
+    --md-sys-color-outline: #6f797a;
+    --md-sys-color-error: #ba1a1a;
+  }
+
+  :root[data-theme="dark"] {
+    /* DARK MODE */
+    --md-sys-color-primary: #4fd8eb;
+    --md-sys-color-on-primary: #00363d;
+    --md-sys-color-primary-container: #004f58;
+    --md-sys-color-on-primary-container: #97f0ff;
+    --md-sys-color-surface: #111414;
+    --md-sys-color-on-surface: #e1e3e3;
+    --md-sys-color-surface-container: #1d2021;
+    --md-sys-color-surface-container-high: #2b2e2f;
+    --md-sys-color-outline: #899294;
+    --md-sys-color-error: #ffb4ab;
+  }
+
+  /* Secondary / Tertiary roles — populated dynamically by the seed-color engine at runtime,
+     these fallbacks keep the sheet valid before the first JS pass runs. */
+  :root {
+    --md-sys-color-secondary: #4a6365;
+    --md-sys-color-on-secondary: #ffffff;
+    --md-sys-color-secondary-container: #cce8ea;
+    --md-sys-color-on-secondary-container: #051f21;
+    --md-sys-color-tertiary: #4f5f7f;
+    --md-sys-color-on-tertiary: #ffffff;
+    --md-sys-color-tertiary-container: #d7e2ff;
+    --md-sys-color-on-tertiary-container: #0a1a37;
+  }
+  :root[data-theme="dark"] {
+    --md-sys-color-secondary: #b0cccd;
+    --md-sys-color-on-secondary: #1b3436;
+    --md-sys-color-secondary-container: #324b4d;
+    --md-sys-color-on-secondary-container: #cce8ea;
+    --md-sys-color-tertiary: #b7c6ea;
+    --md-sys-color-on-tertiary: #21304d;
+    --md-sys-color-tertiary-container: #384664;
+    --md-sys-color-on-tertiary-container: #d7e2ff;
+  }
+
+  /* Core Variables Mapping */
+  :root {
+    --bg: var(--md-sys-color-surface);
+    --text: var(--md-sys-color-on-surface);
+    --panel: var(--md-sys-color-surface-container);
+    --panel-alt: var(--md-sys-color-surface-container-high);
+    --border: var(--md-sys-color-outline);
+    --cyan: var(--md-sys-color-primary);
+    --on-cyan: var(--md-sys-color-on-primary);
+    --cyan-container: var(--md-sys-color-primary-container);
+    --on-cyan-container: var(--md-sys-color-on-primary-container);
+    --secondary: var(--md-sys-color-secondary);
+    --on-secondary: var(--md-sys-color-on-secondary);
+    --secondary-container: var(--md-sys-color-secondary-container);
+    --on-secondary-container: var(--md-sys-color-on-secondary-container);
+    --tertiary: var(--md-sys-color-tertiary);
+    --on-tertiary: var(--md-sys-color-on-tertiary);
+    --tertiary-container: var(--md-sys-color-tertiary-container);
+    --on-tertiary-container: var(--md-sys-color-on-tertiary-container);
+    --danger: var(--md-sys-color-error);
+    
+    --mono: 'IBM Plex Mono', ui-monospace, monospace;
+    --sans: 'Roboto', system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease; }
+  html, body { margin: 0; padding: 0; }
+  
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+  }
+  
+  a { color: var(--cyan); text-decoration: none; }
+
+  /* ---------- Layout ---------- */
+  .app {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    min-height: 100vh;
+  }
+
+  /* Header M3 Top App Bar */
+  header.top {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 32px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--panel-alt);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .header-content { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+  
+  .wordmark {
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 22px;
+    letter-spacing: 0.02em;
+    color: var(--text);
+  }
+  .wordmark span { color: var(--cyan); }
+  
+  .tagline {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--border);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .theme-toggle {
+    background: var(--panel);
+    border: none;
+    color: var(--text);
+    font-size: 20px;
+    cursor: pointer;
+    border-radius: 50%;
+    width: 44px; height: 44px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  }
+  .theme-toggle:hover { background: var(--panel-alt); }
+
+  /* ---------- Navigation Rail (M3) ---------- */
+  nav.strip {
+    background: var(--panel);
+    padding: 24px 16px;
+    border-right: 1px solid var(--panel-alt);
+  }
+  
+  .tool-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  
+  .tool-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 20px;
+    border-radius: 100px; /* M3 Pill Shape */
+    cursor: pointer;
+    user-select: none;
+    color: var(--text);
+  }
+  
+  .tool-item:hover { background: var(--panel-alt); }
+  
+  .tool-item.active {
+    background: var(--cyan-container);
+    color: var(--on-cyan-container);
+    font-weight: 700;
+  }
+  
+  .tool-item.active .frame-no { color: var(--cyan); font-weight: 700; }
+  .tool-item.active .tool-name { color: var(--on-cyan-container); }
+
+  .frame-no {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--border);
+    min-width: 34px;
+  }
+  .tool-name { font-size: 14px; font-weight: 500; }
+
+  /* ---------- Main Content ---------- */
+  main {
+    padding: 32px 40px 60px;
+    max-width: 1000px;
+  }
+  
+  .panel { display: none; }
+  .panel.active { display: block; animation: slideUp 0.3s cubic-bezier(0.2, 0, 0, 1); }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+  .panel-head {
+    display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px;
+  }
+  .panel-head .frame-no { font-size: 13px; color: var(--cyan); }
+  
+  h1.panel-title {
+    font-size: 28px;
+    margin: 0;
+    font-weight: 600;
+    color: var(--text);
+  }
+  
+  p.panel-sub {
+    color: var(--border);
+    font-size: 15px;
+    margin: 0 0 28px;
+    max-width: 70ch;
+  }
+
+  /* M3 Card */
+  .card {
+    background: var(--bg);
+    border: 1px solid var(--panel-alt);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.06);
+  }
+
+  /* Dropzone */
+  .dropzone {
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--border);
+    font-size: 14px;
+    cursor: pointer;
+    background: var(--panel);
+  }
+  .dropzone:hover, .dropzone.drag {
+    border-color: var(--cyan);
+    background: var(--cyan-container);
+    color: var(--on-cyan-container);
+  }
+  .dropzone strong { color: var(--cyan); font-weight: 700; }
+  input[type=file] { display: none; }
+
+  /* Form Elements */
+  .row { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 150px; }
+  
+  label {
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  
+  input[type=text], input[type=number], select, textarea {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 12px 14px;
+    border-radius: 8px; /* M3 Outlined Field */
+    font-family: var(--sans);
+    font-size: 15px;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 1px var(--cyan);
+  }
+  textarea { resize: vertical; }
+
+  input[type=range] { accent-color: var(--cyan); width: 100%; cursor: pointer; }
+  input[type=checkbox] { accent-color: var(--cyan); width: 20px; height: 20px; cursor: pointer; }
+
+  /* M3 Buttons */
+  button {
+    font-family: var(--sans);
+    font-size: 14px;
+    letter-spacing: 0.05em;
+    padding: 10px 24px;
+    border-radius: 100px; /* M3 Pill */
+    border: none;
+    background: var(--cyan);
+    color: var(--on-cyan);
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+  }
+  button:hover:not(:disabled) { box-shadow: 0 4px 8px rgba(0,0,0,0.3); opacity: 0.9; }
+  button:disabled { background: var(--panel-alt); color: var(--border); cursor: not-allowed; box-shadow: none; }
+  
+  button.ghost {
+    background: transparent;
+    color: var(--cyan);
+    border: 1px solid var(--border);
+    box-shadow: none;
+  }
+  button.ghost:hover:not(:disabled) {
+    background: var(--cyan-container);
+    color: var(--on-cyan-container);
+    border-color: transparent;
+  }
+  button.secondary { background: var(--secondary-container); color: var(--on-secondary-container); }
+  button.tertiary { background: var(--tertiary-container); color: var(--on-tertiary-container); }
+
+  /* Dynamic seed-color control */
+  .seed-picker {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--panel);
+    border-radius: 100px;
+    padding: 6px 14px 6px 6px;
+  }
+  .seed-picker label {
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--border);
+    margin: 0;
+  }
+  .seed-swatch {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    border: 2px solid var(--bg);
+    box-shadow: 0 0 0 1px var(--panel-alt);
+    padding: 0;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    background: none;
+    overflow: hidden;
+  }
+  .seed-swatch::-webkit-color-swatch-wrapper { padding: 0; }
+  .seed-swatch::-webkit-color-swatch { border: none; border-radius: 50%; }
+  .seed-swatch::-moz-color-swatch { border: none; border-radius: 50%; }
+  .header-actions { display: flex; align-items: center; gap: 14px; }
+
+  /* Result / short-link rows (Short URL tool) */
+  .result-box {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 14px 18px; border-radius: 12px;
+    background: var(--secondary-container); color: var(--on-secondary-container);
+    flex-wrap: wrap; margin-top: 16px;
+  }
+  .result-box code { font-family: var(--mono); font-size: 14px; word-break: break-all; }
+  .short-list { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .short-list li {
+    display: flex; justify-content: space-between; gap: 10px;
+    background: var(--panel); border: 1px solid var(--panel-alt);
+    border-radius: 8px; padding: 10px 14px; font-size: 13px;
+  }
+  .short-list .orig { color: var(--border); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 55%; }
+  .short-list .short { font-family: var(--mono); color: var(--secondary); }
+
+  /* QR tool */
+  .qr-wrap {
+    display: flex; justify-content: center; padding: 20px;
+    background: #ffffff; border-radius: 16px; width: fit-content; margin: 20px auto 0;
+  }
+
+  /* Previews */
+  .preview-wrap {
+    display: flex; gap: 20px; flex-wrap: wrap; margin-top: 24px;
+  }
+  .preview-box { flex: 1; min-width: 260px; }
+  .preview-box img, .preview-box canvas {
+    max-width: 100%;
+    display: block;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: repeating-conic-gradient(var(--panel-alt) 0% 25%, transparent 0% 50%) 50% / 20px 20px;
+    background-color: var(--bg);
+  }
+  .preview-box h3 {
+    font-family: var(--sans);
+    font-size: 12px;
+    text-transform: uppercase;
+    color: var(--border);
+    margin: 0 0 12px;
+  }
+
+  .stat { font-family: var(--mono); font-size: 13px; color: var(--cyan); margin-top: 8px; }
+  .status { font-family: var(--sans); font-size: 14px; color: var(--text); margin-top: 12px; min-height: 20px; }
+  .status.working { color: var(--cyan); }
+  .status.done { color: #4caf50; }
+  .status.error { color: var(--danger); }
+
+  #cropStage { max-width: 100%; max-height: 400px; overflow: hidden; border-radius: 12px; }
+  #cropStage img { display: block; max-width: 100%; }
+
+  .file-list { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .file-list li {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--panel); border: 1px solid var(--panel-alt);
+    border-radius: 8px; padding: 12px 16px; font-size: 14px;
+  }
+  .file-list li span.name { font-family: var(--sans); font-weight: 500; }
+  .file-list .mvbtns button { padding: 4px 10px; font-size: 12px; border-radius: 100px; }
+  .file-list .rm { color: var(--danger); border-color: var(--danger); }
+  .file-list .rm:hover { background: #ffebee; }
+
+  footer {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--panel-alt);
+    background: var(--panel);
+    padding: 24px 32px;
+    font-family: var(--sans);
+    font-size: 12px;
+    color: var(--border);
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  }
+
+  /* ---------- Responsive (Adaptable Screen) ---------- */
+  @media (max-width: 850px) {
+    .app { grid-template-columns: 1fr; }
+    
+    header.top { flex-direction: column; align-items: flex-start; gap: 12px; }
+    .theme-toggle { align-self: flex-end; position: absolute; top: 16px; right: 16px; }
+
+    /* Nav becomes a scrollable top bar on mobile */
+    nav.strip {
+      border-right: none; border-bottom: 1px solid var(--panel-alt);
+      padding: 12px 16px;
+      overflow-x: auto;
+    }
+    .tool-list { flex-direction: row; gap: 12px; width: max-content; }
+    .tool-item { padding: 10px 16px; }
+    
+    main { padding: 24px 16px 40px; }
+    
+    .row { flex-direction: column; align-items: stretch; }
+    .field { min-width: 100%; }
+    button { width: 100%; justify-content: center; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header class="top">
+    <div class="header-content">
+      <div class="wordmark">IMAGE<span>ROOM</span></div>
+      <div class="tagline">Browser-Native Image & PDF Tools</div>
+    </div>
+    <div class="header-actions">
+      <div class="seed-picker">
+        <label for="seedColor">Theme color</label>
+        <input type="color" id="seedColor" class="seed-swatch" value="#006874" aria-label="Pick a seed color for dynamic Material 3 theming">
+      </div>
+      <button id="themeToggle" class="theme-toggle" aria-label="Toggle Theme">🌓</button>
+    </div>
+  </header>
+
+  <nav class="strip">
+    <ul class="tool-list" id="toolList">
+      <li class="tool-item active" data-panel="generate"><span class="frame-no">01</span><span class="tool-name">Generate</span></li>
+      <li class="tool-item" data-panel="enhance"><span class="frame-no">02</span><span class="tool-name">Enhance</span></li>
+      <li class="tool-item" data-panel="crop"><span class="frame-no">03</span><span class="tool-name">Crop</span></li>
+      <li class="tool-item" data-panel="resize"><span class="frame-no">04</span><span class="tool-name">Resize</span></li>
+      <li class="tool-item" data-panel="compress"><span class="frame-no">05</span><span class="tool-name">Compress</span></li>
+      <li class="tool-item" data-panel="removebg"><span class="frame-no">06</span><span class="tool-name">Remove BG</span></li>
+      <li class="tool-item" data-panel="vectorize"><span class="frame-no">07</span><span class="tool-name">Vectorize</span></li>
+      <li class="tool-item" data-panel="pdf"><span class="frame-no">08</span><span class="tool-name">PDF Merge</span></li>
+      <li class="tool-item" data-panel="shorturl"><span class="frame-no">09</span><span class="tool-name">Short URL</span></li>
+      <li class="tool-item" data-panel="qrcode"><span class="frame-no">10</span><span class="tool-name">QR Code</span></li>
+    </ul>
+  </nav>
+
+  <main>
+    <!-- 01 GENERATE -->
+    <section class="panel active" id="panel-generate">
+      <div class="panel-head"><span class="frame-no">01</span><h1 class="panel-title">Image Generator</h1></div>
+      <p class="panel-sub">Text-to-image, powered by Pollinations.ai — no API key required.</p>
+      <div class="card">
+        <div class="field">
+          <label>Prompt</label>
+          <textarea id="genPrompt" rows="2" placeholder="a foggy mountain lake at sunrise, cinematic, film grain">a foggy mountain lake at sunrise, cinematic, film grain</textarea>
+        </div>
+        <div class="row" style="margin-top:16px;">
+          <div class="field"><label>Width</label><input type="number" id="genW" value="1024" step="64" min="256" max="1536"></div>
+          <div class="field"><label>Height</label><input type="number" id="genH" value="768" step="64" min="256" max="1536"></div>
+          <div class="field"><label>Seed</label><input type="number" id="genSeed" value="0" min="0"></div>
+          <div class="field"><label>&nbsp;</label><button id="genBtn">Generate</button></div>
+        </div>
+        <div class="status" id="genStatus"></div>
+        <div class="preview-wrap" id="genPreviewWrap" style="display:none;">
+          <div class="preview-box">
+            <h3>Result</h3>
+            <img id="genImg" alt="generated image">
+            <div class="row" style="margin-top:16px;"><button class="ghost" id="genDownload">Download PNG</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 ENHANCE -->
+    <section class="panel" id="panel-enhance">
+      <div class="panel-head"><span class="frame-no">02</span><h1 class="panel-title">Enhance</h1></div>
+      <p class="panel-sub">Brightness, contrast, saturation and a sharpen convolution — all rendered live on canvas.</p>
+      <div class="card">
+        <div class="dropzone" id="enhanceDrop"><strong>Click to choose</strong> or drop an image here</div>
+        <input type="file" id="enhanceInput" accept="image/*">
+        <div id="enhanceControls" style="display:none;">
+          <div class="row" style="margin-top:24px;">
+            <div class="field"><label>Brightness</label><input type="range" id="eBright" min="50" max="150" value="100"></div>
+            <div class="field"><label>Contrast</label><input type="range" id="eContrast" min="50" max="150" value="100"></div>
+            <div class="field"><label>Saturation</label><input type="range" id="eSat" min="0" max="200" value="100"></div>
+          </div>
+          <div class="row" style="margin-top:16px;">
+            <div class="field"><label>Sharpen</label><input type="range" id="eSharp" min="0" max="100" value="0"></div>
+            <div class="field"><label>&nbsp;</label><button id="enhanceApply">Apply &amp; Render</button></div>
+            <div class="field"><label>&nbsp;</label><button class="ghost" id="enhanceDownload">Download</button></div>
+          </div>
+        </div>
+        <div class="status" id="enhanceStatus"></div>
+        <div class="preview-wrap" id="enhancePreviewWrap" style="display:none;">
+          <div class="preview-box"><h3>Original</h3><img id="enhanceOrig"></div>
+          <div class="preview-box"><h3>Rendered</h3><canvas id="enhanceCanvas"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 CROP -->
+    <section class="panel" id="panel-crop">
+      <div class="panel-head"><span class="frame-no">03</span><h1 class="panel-title">Crop</h1></div>
+      <p class="panel-sub">Drag the frame to select an area, then export just that crop.</p>
+      <div class="card">
+        <div class="dropzone" id="cropDrop"><strong>Click to choose</strong> or drop an image here</div>
+        <input type="file" id="cropInput" accept="image/*">
+        <div id="cropStage" style="display:none; margin-top:16px;"><img id="cropImg"></div>
+        <div class="row" id="cropControls" style="display:none; margin-top:20px;">
+          <div class="field"><label>Aspect Ratio</label>
+            <select id="cropAspect">
+              <option value="0">Freeform</option>
+              <option value="1">Square (1:1)</option>
+              <option value="1.7777">Widescreen (16:9)</option>
+              <option value="0.75">Portrait (3:4)</option>
+              <option value="1.3333">Standard (4:3)</option>
+            </select>
+          </div>
+          <div class="field"><label>&nbsp;</label><button id="cropApply">Export Crop</button></div>
+        </div>
+        <div class="preview-wrap" id="cropPreviewWrap" style="display:none;">
+          <div class="preview-box"><h3>Cropped Result</h3><canvas id="cropResultCanvas"></canvas>
+            <div class="row" style="margin-top:16px;"><button class="ghost" id="cropDownload">Download Image</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 RESIZE -->
+    <section class="panel" id="panel-resize">
+      <div class="panel-head"><span class="frame-no">04</span><h1 class="panel-title">Resize</h1></div>
+      <p class="panel-sub">Scale an image to exact dimensions, with an optional locked aspect ratio.</p>
+      <div class="card">
+        <div class="dropzone" id="resizeDrop"><strong>Click to choose</strong> or drop an image here</div>
+        <input type="file" id="resizeInput" accept="image/*">
+        <div id="resizeControls" style="display:none;">
+          <div class="row" style="margin-top:20px;">
+            <div class="field"><label>Width (px)</label><input type="number" id="rW" min="1"></div>
+            <div class="field"><label>Height (px)</label><input type="number" id="rH" min="1"></div>
+            <div class="field" style="flex-direction:row; align-items:center; gap:8px;"><input type="checkbox" id="rLock" checked><label>Lock ratio</label></div>
+            <div class="field"><button id="resizeApply">Resize</button></div>
+            <div class="field"><button class="ghost" id="resizeDownload">Download</button></div>
+          </div>
+        </div>
+        <div class="status" id="resizeStatus"></div>
+        <div class="preview-wrap" id="resizePreviewWrap" style="display:none;">
+          <div class="preview-box"><h3>Result</h3><canvas id="resizeCanvas"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 COMPRESS -->
+    <section class="panel" id="panel-compress">
+      <div class="panel-head"><span class="frame-no">05</span><h1 class="panel-title">Compress</h1></div>
+      <p class="panel-sub">Re-encode as JPEG or WebP at a chosen quality to shrink file size.</p>
+      <div class="card">
+        <div class="dropzone" id="compressDrop"><strong>Click to choose</strong> or drop an image here</div>
+        <input type="file" id="compressInput" accept="image/*">
+        <div id="compressControls" style="display:none;">
+          <div class="row" style="margin-top:20px;">
+            <div class="field"><label>Format</label>
+              <select id="cFormat"><option value="image/jpeg">JPEG</option><option value="image/webp">WebP</option></select>
+            </div>
+            <div class="field"><label>Quality (<span id="cQualVal">70</span>%)</label><input type="range" id="cQuality" min="1" max="100" value="70"></div>
+            <div class="field"><label>&nbsp;</label><button id="compressApply">Compress</button></div>
+            <div class="field"><label>&nbsp;</label><button class="ghost" id="compressDownload">Download</button></div>
+          </div>
+        </div>
+        <div class="status" id="compressStatus"></div>
+        <div class="preview-wrap" id="compressPreviewWrap" style="display:none;">
+          <div class="preview-box"><h3>Original</h3><img id="compressOrig"><div class="stat" id="compressOrigSize"></div></div>
+          <div class="preview-box"><h3>Compressed</h3><canvas id="compressCanvas"></canvas><div class="stat" id="compressNewSize"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 06 REMOVE BG -->
+    <section class="panel" id="panel-removebg">
+      <div class="panel-head"><span class="frame-no">06</span><h1 class="panel-title">Remove Background</h1></div>
+      <p class="panel-sub">Runs a segmentation model fully client-side. First run downloads the model (~40MB).</p>
+      <div class="card">
+        <div class="dropzone" id="bgDrop"><strong>Click to choose</strong> or drop an image here</div>
+        <input type="file" id="bgInput" accept="image/*">
+        <div class="status" id="bgStatus"></div>
+        <div class="preview-wrap" id="bgPreviewWrap" style="display:none;">
+          <div class="preview-box"><h3>Original</h3><img id="bgOrig"></div>
+          <div class="preview-box"><h3>Background Removed</h3><img id="bgResult">
+            <div class="row" style="margin-top:16px;"><button class="ghost" id="bgDownload">Download PNG</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 07 VECTORIZE -->
+    <section class="panel" id="panel-vectorize">
+      <div class="panel-head"><span class="frame-no">07</span><h1 class="panel-title">Vectorize</h1></div>
+      <p class="panel-sub">Traces a raster image into scalable SVG paths with ImageTracer.js.</p>
+      <div class="card">
+        <div class="dropzone" id="vecDrop"><strong>Click to choose</strong> or drop an image here</div>
+        <input type="file" id="vecInput" accept="image/*">
+        <div class="row" id="vecControls" style="display:none; margin-top:20px;">
+          <div class="field"><label>Detail Level</label>
+            <select id="vecPreset">
+              <option value="posterized2">Low (flat / logo)</option>
+              <option value="default" selected>Balanced</option>
+              <option value="detailed">High (photo-like)</option>
+            </select>
+          </div>
+          <div class="field"><label>&nbsp;</label><button id="vecApply">Vectorize</button></div>
+          <div class="field"><label>&nbsp;</label><button class="ghost" id="vecDownload">Download SVG</button></div>
+        </div>
+        <div class="status" id="vecStatus"></div>
+        <div class="preview-wrap" id="vecPreviewWrap" style="display:none;">
+          <div class="preview-box"><h3>Original</h3><img id="vecOrig"></div>
+          <div class="preview-box"><h3>Vector Result</h3><div id="vecResult" style="border-radius:12px; overflow:hidden;"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 08 PDF MERGE -->
+    <section class="panel" id="panel-pdf">
+      <div class="panel-head"><span class="frame-no">08</span><h1 class="panel-title">PDF Merger</h1></div>
+      <p class="panel-sub">Combine multiple PDFs into one, in the order you choose, using pdf-lib.</p>
+      <div class="card">
+        <div class="dropzone" id="pdfDrop"><strong>Click to choose</strong> or drop PDF files here</div>
+        <input type="file" id="pdfInput" accept="application/pdf" multiple>
+        <ul class="file-list" id="pdfList"></ul>
+        <div class="row" style="margin-top:20px;">
+          <div class="field"><button id="pdfMerge" disabled>Merge PDFs</button></div>
+          <div class="field"><button class="ghost" id="pdfClear">Clear List</button></div>
+        </div>
+        <div class="status" id="pdfStatus"></div>
+      </div>
+    </section>
+
+    <!-- 09 SHORT URL -->
+    <section class="panel" id="panel-shorturl">
+      <div class="panel-head"><span class="frame-no">09</span><h1 class="panel-title">Short URL</h1></div>
+      <p class="panel-sub">Generates a short code and keeps the mapping in this browser's local storage. There is no server behind it, so links only resolve on this device, in this browser — a local demo, not a public redirect service.</p>
+      <div class="card">
+        <div class="field">
+          <label>Destination URL</label>
+          <input type="text" id="suInput" placeholder="https://example.com/a/very/long/path?query=1">
+        </div>
+        <div class="row" style="margin-top:16px;">
+          <div class="field"><button class="secondary" id="suGen">Shorten</button></div>
+        </div>
+        <div class="status" id="suStatus"></div>
+        <div class="result-box" id="suResult" style="display:none;">
+          <code id="suOut">—</code>
+          <button class="ghost" id="suCopy">Copy</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 4px; font-family:var(--sans); font-size:12px; text-transform:uppercase; color:var(--border);">This session's links</h3>
+        <ul class="short-list" id="suList"></ul>
+      </div>
+    </section>
+
+    <!-- 10 QR CODE -->
+    <section class="panel" id="panel-qrcode">
+      <div class="panel-head"><span class="frame-no">10</span><h1 class="panel-title">QR Code</h1></div>
+      <p class="panel-sub">Encode a URL or block of text into a scannable QR code, rendered locally as a canvas.</p>
+      <div class="card">
+        <div class="field">
+          <label>Text or URL</label>
+          <textarea id="qrText" rows="2" placeholder="https://example.com">https://anthropic.com</textarea>
+        </div>
+        <div class="row" style="margin-top:16px;">
+          <div class="field"><label>Size (px)</label>
+            <select id="qrSize"><option>200</option><option selected>280</option><option>360</option></select>
+          </div>
+          <div class="field"><label>Correction</label>
+            <select id="qrLevel">
+              <option value="L">L — low</option>
+              <option value="M" selected>M — medium</option>
+              <option value="Q">Q — quartile</option>
+              <option value="H">H — high</option>
+            </select>
+          </div>
+          <div class="field"><button class="tertiary" id="qrGen">Generate QR</button></div>
+          <div class="field"><button class="ghost" id="qrDownload" disabled>Download PNG</button></div>
+        </div>
+        <div class="status" id="qrStatus"></div>
+        <div class="qr-wrap" id="qrHolder"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    <span>All processing happens locally in your browser.</span>
+    <span>Made for E-Cell IIT (BHU) with ❤️</span>
+  </footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/imagetracerjs@1.2.6/imagetracer_v1.2.6.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<script>
+/* ---------------- Dynamic Material 3 Color Engine ---------------- */
+/* Derives a full M3-style tonal palette (primary / secondary / tertiary / neutral / neutral-variant)
+   from a single seed color, the way Material You's dynamic color works from a wallpaper —
+   here the "wallpaper" is whatever the person picks in the header swatch. Everything is computed
+   in HSL as a practical stand-in for HCT tone, and pushed onto :root as inline custom properties
+   (which win over the static fallbacks in the stylesheet), for both the light and dark schemes. */
+
+const themeToggleBtn = document.getElementById('themeToggle');
+const seedInput = document.getElementById('seedColor');
+const rootElement = document.documentElement;
+
+function hexToHsl(hex){
+  let r=0,g=0,b=0;
+  hex = hex.replace('#','');
+  if(hex.length===3) hex = hex.split('').map(c=>c+c).join('');
+  r = parseInt(hex.substring(0,2),16)/255;
+  g = parseInt(hex.substring(2,4),16)/255;
+  b = parseInt(hex.substring(4,6),16)/255;
+  const max = Math.max(r,g,b), min = Math.min(r,g,b);
+  let h=0, s=0, l=(max+min)/2;
+  if(max!==min){
+    const d = max-min;
+    s = l>0.5 ? d/(2-max-min) : d/(max+min);
+    switch(max){
+      case r: h = (g-b)/d + (g<b?6:0); break;
+      case g: h = (b-r)/d + 2; break;
+      case b: h = (r-g)/d + 4; break;
+    }
+    h *= 60;
+  }
+  return {h, s:s*100};
+}
+function hsl(h, s, l){
+  h = ((h%360)+360)%360;
+  s = Math.min(100, Math.max(0, s));
+  l = Math.min(100, Math.max(0, l));
+  return `hsl(${h.toFixed(1)}, ${s.toFixed(0)}%, ${l.toFixed(0)}%)`;
+}
+
+/* Build the tonal roles for one color "axis" (primary/secondary/tertiary/neutral) at a given hue+chroma. */
+function axis(hue, chroma){
+  return {
+    t10:(l)=>hsl(hue, chroma, 10),
+    tone: (l)=>hsl(hue, chroma, l)
+  };
+}
+
+function computeScheme(seedHex){
+  const {h} = hexToHsl(seedHex);
+  const primHue = h;
+  const secHue = h;                 // same hue, muted chroma — M3's "secondary" role
+  const tertHue = (h + 60) % 360;   // analogous-complementary shift — M3's "tertiary" role
+  const neutHue = h;                // faint tint carried into surfaces, like Material You wallpaper extraction
+
+  return {
+    light: {
+      primary: hsl(primHue, 62, 40),
+      onPrimary: hsl(primHue, 30, 100),
+      primaryContainer: hsl(primHue, 78, 90),
+      onPrimaryContainer: hsl(primHue, 60, 12),
+
+      secondary: hsl(secHue, 22, 38),
+      onSecondary: hsl(secHue, 15, 100),
+      secondaryContainer: hsl(secHue, 28, 88),
+      onSecondaryContainer: hsl(secHue, 25, 13),
+
+      tertiary: hsl(tertHue, 34, 42),
+      onTertiary: hsl(tertHue, 20, 100),
+      tertiaryContainer: hsl(tertHue, 55, 90),
+      onTertiaryContainer: hsl(tertHue, 35, 14),
+
+      surface: hsl(neutHue, 14, 99),
+      onSurface: hsl(neutHue, 8, 11),
+      surfaceContainer: hsl(neutHue, 10, 94),
+      surfaceContainerHigh: hsl(neutHue, 10, 90),
+      outline: hsl(neutHue, 6, 46),
+      error: '#ba1a1a'
+    },
+    dark: {
+      primary: hsl(primHue, 65, 78),
+      onPrimary: hsl(primHue, 40, 20),
+      primaryContainer: hsl(primHue, 50, 30),
+      onPrimaryContainer: hsl(primHue, 78, 90),
+
+      secondary: hsl(secHue, 22, 78),
+      onSecondary: hsl(secHue, 18, 20),
+      secondaryContainer: hsl(secHue, 20, 30),
+      onSecondaryContainer: hsl(secHue, 28, 88),
+
+      tertiary: hsl(tertHue, 40, 80),
+      onTertiary: hsl(tertHue, 22, 22),
+      tertiaryContainer: hsl(tertHue, 30, 32),
+      onTertiaryContainer: hsl(tertHue, 55, 90),
+
+      surface: hsl(neutHue, 10, 8),
+      onSurface: hsl(neutHue, 6, 90),
+      surfaceContainer: hsl(neutHue, 10, 14),
+      surfaceContainerHigh: hsl(neutHue, 10, 20),
+      outline: hsl(neutHue, 6, 58),
+      error: '#ffb4ab'
+    }
+  };
+}
+
+const TOKEN_MAP = {
+  primary: '--md-sys-color-primary',
+  onPrimary: '--md-sys-color-on-primary',
+  primaryContainer: '--md-sys-color-primary-container',
+  onPrimaryContainer: '--md-sys-color-on-primary-container',
+  secondary: '--md-sys-color-secondary',
+  onSecondary: '--md-sys-color-on-secondary',
+  secondaryContainer: '--md-sys-color-secondary-container',
+  onSecondaryContainer: '--md-sys-color-on-secondary-container',
+  tertiary: '--md-sys-color-tertiary',
+  onTertiary: '--md-sys-color-on-tertiary',
+  tertiaryContainer: '--md-sys-color-tertiary-container',
+  onTertiaryContainer: '--md-sys-color-on-tertiary-container',
+  surface: '--md-sys-color-surface',
+  onSurface: '--md-sys-color-on-surface',
+  surfaceContainer: '--md-sys-color-surface-container',
+  surfaceContainerHigh: '--md-sys-color-surface-container-high',
+  outline: '--md-sys-color-outline',
+  error: '--md-sys-color-error'
+};
+
+let currentScheme = null;
+
+function applyScheme(theme){
+  if(!currentScheme) return;
+  const roles = currentScheme[theme];
+  Object.keys(TOKEN_MAP).forEach(key=>{
+    rootElement.style.setProperty(TOKEN_MAP[key], roles[key]);
+  });
+}
+
+function setSeed(hex, persist){
+  currentScheme = computeScheme(hex);
+  applyScheme(rootElement.getAttribute('data-theme'));
+  if(persist) localStorage.setItem('imageroom-seed', hex);
+  seedInput.value = hex;
+}
+
+function updateToggleIcon(theme) {
+  themeToggleBtn.textContent = theme === 'dark' ? '☀️' : '🌙';
+}
+
+// Init: restore saved theme + saved seed color (or the original app's default cyan)
+const savedTheme = localStorage.getItem('imageroom-theme') || 'dark';
+const savedSeed = localStorage.getItem('imageroom-seed') || '#006874';
+rootElement.setAttribute('data-theme', savedTheme);
+updateToggleIcon(savedTheme);
+setSeed(savedSeed, false);
+
+themeToggleBtn.addEventListener('click', () => {
+  const currentTheme = rootElement.getAttribute('data-theme');
+  const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+  rootElement.setAttribute('data-theme', newTheme);
+  localStorage.setItem('imageroom-theme', newTheme);
+  updateToggleIcon(newTheme);
+  applyScheme(newTheme);
+});
+
+seedInput.addEventListener('input', (e)=> setSeed(e.target.value, true));
+
+/* ---------------- Nav Logic ---------------- */
+document.querySelectorAll('.tool-item').forEach(item=>{
+  item.addEventListener('click', ()=>{
+    document.querySelectorAll('.tool-item').forEach(i=>i.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    item.classList.add('active');
+    document.getElementById('panel-'+item.dataset.panel).classList.add('active');
+  });
+});
+
+/* ---------------- Shared Helpers ---------------- */
+function setupDropzone(zoneId, inputId, onFile){
+  const zone = document.getElementById(zoneId);
+  const input = document.getElementById(inputId);
+  zone.addEventListener('click', ()=>input.click());
+  input.addEventListener('change', ()=>{ if(input.files.length) onFile(input.files); });
+  ['dragenter','dragover'].forEach(ev=>zone.addEventListener(ev, e=>{e.preventDefault(); zone.classList.add('drag');}));
+  ['dragleave','drop'].forEach(ev=>zone.addEventListener(ev, e=>{e.preventDefault(); zone.classList.remove('drag');}));
+  zone.addEventListener('drop', e=>{ if(e.dataTransfer.files.length) onFile(e.dataTransfer.files); });
+}
+function fileToImage(file){
+  return new Promise((resolve,reject)=>{
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = ()=>resolve({img,url});
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+function downloadCanvas(canvas, filename, type, quality){
+  canvas.toBlob(blob=>{
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+  }, type||'image/png', quality);
+}
+function downloadURL(url, filename){
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+}
+function humanSize(bytes){
+  if(bytes < 1024) return bytes+' B';
+  if(bytes < 1024*1024) return (bytes/1024).toFixed(1)+' KB';
+  return (bytes/1024/1024).toFixed(2)+' MB';
+}
+function setStatus(id, msg, cls){
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className = 'status'+(cls?(' '+cls):'');
+}
+
+/* ---------------- 01 GENERATE ---------------- */
+document.getElementById('genBtn').addEventListener('click', async ()=>{
+  const prompt = document.getElementById('genPrompt').value.trim();
+  if(!prompt){ setStatus('genStatus','Enter a prompt first.','error'); return; }
+  const w = document.getElementById('genW').value || 1024;
+  const h = document.getElementById('genH').value || 768;
+  const seed = document.getElementById('genSeed').value || 0;
+  setStatus('genStatus','Rendering…','working');
+  document.getElementById('genPreviewWrap').style.display='none';
+  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${w}&height=${h}&seed=${seed}&nologo=true`;
+  try{
+    const res = await fetch(url);
+    if(!res.ok) throw new Error('Request failed ('+res.status+')');
+    const blob = await res.blob();
+    const objUrl = URL.createObjectURL(blob);
+    const img = document.getElementById('genImg');
+    img.src = objUrl;
+    document.getElementById('genPreviewWrap').style.display='flex';
+    document.getElementById('genDownload').onclick = ()=>downloadURL(objUrl, 'generated.png');
+    setStatus('genStatus','Done.','done');
+  }catch(err){
+    setStatus('genStatus','Could not generate image: '+err.message,'error');
+  }
+});
+
+/* ---------------- 02 ENHANCE ---------------- */
+(function(){
+  let sourceImg = null;
+  setupDropzone('enhanceDrop','enhanceInput', async (files)=>{
+    const {img,url} = await fileToImage(files[0]);
+    sourceImg = img;
+    document.getElementById('enhanceOrig').src = url;
+    document.getElementById('enhanceControls').style.display='block';
+    document.getElementById('enhancePreviewWrap').style.display='flex';
+    renderEnhance();
+  });
+  function sharpenKernel(amount){
+    const a = amount/100;
+    const c = 1 + 4*a;
+    return [0,-a,0, -a,c,-a, 0,-a,0];
+  }
+  function applyConvolution(ctx, canvas, kernel){
+    const w=canvas.width, h=canvas.height;
+    const src = ctx.getImageData(0,0,w,h);
+    const dst = ctx.createImageData(w,h);
+    const sd = src.data, dd = dst.data;
+    const side = 3, half = 1;
+    for(let y=0;y<h;y++){
+      for(let x=0;x<w;x++){
+        let r=0,g=0,b=0;
+        for(let ky=0;ky<side;ky++){
+          for(let kx=0;kx<side;kx++){
+            const px = Math.min(w-1, Math.max(0, x+kx-half));
+            const py = Math.min(h-1, Math.max(0, y+ky-half));
+            const idx = (py*w+px)*4;
+            const wgt = kernel[ky*side+kx];
+            r += sd[idx]*wgt; g += sd[idx+1]*wgt; b += sd[idx+2]*wgt;
+          }
+        }
+        const di = (y*w+x)*4;
+        dd[di]=Math.min(255,Math.max(0,r));
+        dd[di+1]=Math.min(255,Math.max(0,g));
+        dd[di+2]=Math.min(255,Math.max(0,b));
+        dd[di+3]=sd[di+3];
+      }
+    }
+    ctx.putImageData(dst,0,0);
+  }
+  function renderEnhance(){
+    if(!sourceImg) return;
+    const canvas = document.getElementById('enhanceCanvas');
+    canvas.width = sourceImg.naturalWidth; canvas.height = sourceImg.naturalHeight;
+    const ctx = canvas.getContext('2d');
+    const b = document.getElementById('eBright').value;
+    const c = document.getElementById('eContrast').value;
+    const s = document.getElementById('eSat').value;
+    ctx.filter = `brightness(${b}%) contrast(${c}%) saturate(${s}%)`;
+    ctx.drawImage(sourceImg,0,0);
+    ctx.filter = 'none';
+    const sharp = parseInt(document.getElementById('eSharp').value,10);
+    if(sharp>0) applyConvolution(ctx, canvas, sharpenKernel(sharp));
+  }
+  document.getElementById('enhanceApply').addEventListener('click', renderEnhance);
+  document.getElementById('enhanceDownload').addEventListener('click', ()=>{
+    downloadCanvas(document.getElementById('enhanceCanvas'),'enhanced.png');
+  });
+})();
+
+/* ---------------- 03 CROP ---------------- */
+(function(){
+  let cropper = null;
+  setupDropzone('cropDrop','cropInput', async (files)=>{
+    const {url} = await fileToImage(files[0]);
+    const stage = document.getElementById('cropStage');
+    stage.style.display='block';
+    document.getElementById('cropControls').style.display='flex';
+    const img = document.getElementById('cropImg');
+    img.src = url;
+    if(cropper) cropper.destroy();
+    cropper = new Cropper(img, { aspectRatio: NaN, viewMode: 1, background:false });
+  });
+  document.getElementById('cropAspect').addEventListener('change', (e)=>{
+    if(!cropper) return;
+    const v = parseFloat(e.target.value);
+    cropper.setAspectRatio(v>0?v:NaN);
+  });
+  document.getElementById('cropApply').addEventListener('click', ()=>{
+    if(!cropper) return;
+    const resultCanvas = cropper.getCroppedCanvas();
+    const target = document.getElementById('cropResultCanvas');
+    target.width = resultCanvas.width; target.height = resultCanvas.height;
+    target.getContext('2d').drawImage(resultCanvas,0,0);
+    document.getElementById('cropPreviewWrap').style.display='flex';
+  });
+  document.getElementById('cropDownload').addEventListener('click', ()=>{
+    downloadCanvas(document.getElementById('cropResultCanvas'),'cropped.png');
+  });
+})();
+
+/* ---------------- 04 RESIZE ---------------- */
+(function(){
+  let sourceImg = null, ratio = 1;
+  setupDropzone('resizeDrop','resizeInput', async (files)=>{
+    const {img} = await fileToImage(files[0]);
+    sourceImg = img;
+    ratio = img.naturalWidth / img.naturalHeight;
+    document.getElementById('rW').value = img.naturalWidth;
+    document.getElementById('rH').value = img.naturalHeight;
+    document.getElementById('resizeControls').style.display='block';
+    setStatus('resizeStatus', `Original: ${img.naturalWidth} × ${img.naturalHeight}px`);
+  });
+  document.getElementById('rW').addEventListener('input', (e)=>{
+    if(document.getElementById('rLock').checked){
+      document.getElementById('rH').value = Math.round(e.target.value / ratio);
+    }
+  });
+  document.getElementById('rH').addEventListener('input', (e)=>{
+    if(document.getElementById('rLock').checked){
+      document.getElementById('rW').value = Math.round(e.target.value * ratio);
+    }
+  });
+  document.getElementById('resizeApply').addEventListener('click', ()=>{
+    if(!sourceImg) return;
+    const w = parseInt(document.getElementById('rW').value,10);
+    const h = parseInt(document.getElementById('rH').value,10);
+    const canvas = document.getElementById('resizeCanvas');
+    canvas.width = w; canvas.height = h;
+    canvas.getContext('2d').drawImage(sourceImg,0,0,w,h);
+    document.getElementById('resizePreviewWrap').style.display='flex';
+    setStatus('resizeStatus', `Resized to ${w} × ${h}px`, 'done');
+  });
+  document.getElementById('resizeDownload').addEventListener('click', ()=>{
+    downloadCanvas(document.getElementById('resizeCanvas'),'resized.png');
+  });
+})();
+
+/* ---------------- 05 COMPRESS ---------------- */
+(function(){
+  let sourceImg = null, origBytes = 0;
+  document.getElementById('cQuality').addEventListener('input', (e)=>{
+    document.getElementById('cQualVal').textContent = e.target.value;
+  });
+  setupDropzone('compressDrop','compressInput', async (files)=>{
+    const file = files[0];
+    origBytes = file.size;
+    const {img,url} = await fileToImage(file);
+    sourceImg = img;
+    document.getElementById('compressOrig').src = url;
+    document.getElementById('compressOrigSize').textContent = humanSize(origBytes);
+    document.getElementById('compressControls').style.display='block';
+    document.getElementById('compressPreviewWrap').style.display='flex';
+  });
+  document.getElementById('compressApply').addEventListener('click', ()=>{
+    if(!sourceImg) return;
+    const canvas = document.getElementById('compressCanvas');
+    canvas.width = sourceImg.naturalWidth; canvas.height = sourceImg.naturalHeight;
+    canvas.getContext('2d').drawImage(sourceImg,0,0);
+    const format = document.getElementById('cFormat').value;
+    const quality = document.getElementById('cQuality').value/100;
+    canvas.toBlob(blob=>{
+      document.getElementById('compressNewSize').textContent =
+        humanSize(blob.size) + `  (${Math.round((1-blob.size/origBytes)*100)}% smaller)`;
+      canvas._lastBlob = blob;
+      canvas._lastExt = format==='image/webp'?'webp':'jpg';
+    }, format, quality);
+    setStatus('compressStatus','Compressed.','done');
+  });
+  document.getElementById('compressDownload').addEventListener('click', ()=>{
+    const canvas = document.getElementById('compressCanvas');
+    if(!canvas._lastBlob) return;
+    downloadURL(URL.createObjectURL(canvas._lastBlob), 'compressed.'+canvas._lastExt);
+  });
+})();
+
+/* ---------------- 06 REMOVE BG ---------------- */
+(function(){
+  setupDropzone('bgDrop','bgInput', async (files)=>{
+    const file = files[0];
+    const {url} = await fileToImage(file);
+    document.getElementById('bgOrig').src = url;
+    document.getElementById('bgPreviewWrap').style.display='flex';
+    setStatus('bgStatus','Loading model… this can take a moment on first run.','working');
+    try{
+      const mod = await import('https://esm.sh/@imgly/background-removal@1.7.0');
+      const resultBlob = await mod.removeBackground(file, {
+        progress: (key, current, total)=>{
+          setStatus('bgStatus', `Downloading ${key}: ${current}/${total}`, 'working');
+        }
+      });
+      const outUrl = URL.createObjectURL(resultBlob);
+      document.getElementById('bgResult').src = outUrl;
+      document.getElementById('bgDownload').onclick = ()=>downloadURL(outUrl,'no-background.png');
+      setStatus('bgStatus','Done.','done');
+    }catch(err){
+      setStatus('bgStatus','Failed: '+err.message,'error');
+    }
+  });
+})();
+
+/* ---------------- 07 VECTORIZE ---------------- */
+(function(){
+  let sourceImg = null;
+  setupDropzone('vecDrop','vecInput', async (files)=>{
+    const {img,url} = await fileToImage(files[0]);
+    sourceImg = img;
+    document.getElementById('vecOrig').src = url;
+    document.getElementById('vecControls').style.display='flex';
+    document.getElementById('vecPreviewWrap').style.display='flex';
+    document.getElementById('vecResult').innerHTML='';
+  });
+  document.getElementById('vecApply').addEventListener('click', ()=>{
+    if(!sourceImg) return;
+    setStatus('vecStatus','Tracing…','working');
+    const canvas = document.createElement('canvas');
+    canvas.width = sourceImg.naturalWidth; canvas.height = sourceImg.naturalHeight;
+    canvas.getContext('2d').drawImage(sourceImg,0,0);
+    const imgData = canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height);
+    const preset = document.getElementById('vecPreset').value;
+    setTimeout(()=>{
+      try{
+        const svgStr = ImageTracer.imagedataToSVG(imgData, preset);
+        document.getElementById('vecResult').innerHTML = svgStr;
+        document.getElementById('vecResult')._svg = svgStr;
+        setStatus('vecStatus','Done.','done');
+      }catch(err){
+        setStatus('vecStatus','Failed: '+err.message,'error');
+      }
+    }, 30);
+  });
+  document.getElementById('vecDownload').addEventListener('click', ()=>{
+    const svgStr = document.getElementById('vecResult')._svg;
+    if(!svgStr) return;
+    const blob = new Blob([svgStr], {type:'image/svg+xml'});
+    downloadURL(URL.createObjectURL(blob), 'vectorized.svg');
+  });
+})();
+
+/* ---------------- 08 PDF MERGE ---------------- */
+(function(){
+  let files = [];
+  function renderList(){
+    const list = document.getElementById('pdfList');
+    list.innerHTML = '';
+    files.forEach((f,i)=>{
+      const li = document.createElement('li');
+      li.innerHTML = `<span class="name">${i+1}. ${f.name} — ${humanSize(f.size)}</span>`;
+      const btns = document.createElement('span');
+      btns.className='mvbtns';
+      const up = document.createElement('button'); up.className='ghost'; up.textContent='↑';
+      up.onclick=()=>{ if(i>0){ [files[i-1],files[i]]=[files[i],files[i-1]]; renderList(); } };
+      const down = document.createElement('button'); down.className='ghost'; down.textContent='↓';
+      down.onclick=()=>{ if(i<files.length-1){ [files[i+1],files[i]]=[files[i],files[i+1]]; renderList(); } };
+      const rm = document.createElement('button'); rm.className='ghost rm'; rm.textContent='✕';
+      rm.onclick=()=>{ files.splice(i,1); renderList(); };
+      btns.append(up,down,rm);
+      li.appendChild(btns);
+      list.appendChild(li);
+    });
+    document.getElementById('pdfMerge').disabled = files.length < 2;
+  }
+  setupDropzone('pdfDrop','pdfInput', (fileList)=>{
+    files = files.concat(Array.from(fileList).filter(f=>f.type==='application/pdf'));
+    renderList();
+  });
+  document.getElementById('pdfClear').addEventListener('click', ()=>{ files=[]; renderList(); setStatus('pdfStatus',''); });
+  document.getElementById('pdfMerge').addEventListener('click', async ()=>{
+    setStatus('pdfStatus','Merging…','working');
+    try{
+      const { PDFDocument } = PDFLib;
+      const merged = await PDFDocument.create();
+      for(const f of files){
+        const bytes = await f.arrayBuffer();
+        const src = await PDFDocument.load(bytes);
+        const pages = await merged.copyPages(src, src.getPageIndices());
+        pages.forEach(p=>merged.addPage(p));
+      }
+      const outBytes = await merged.save();
+      const blob = new Blob([outBytes], {type:'application/pdf'});
+      downloadURL(URL.createObjectURL(blob), 'merged.pdf');
+      setStatus('pdfStatus','Merged '+files.length+' files. Download started.','done');
+    }catch(err){
+      setStatus('pdfStatus','Failed: '+err.message,'error');
+    }
+  });
+})();
+
+/* ---------------- 09 SHORT URL ---------------- */
+(function(){
+  function hashString(str){
+    let h = 0;
+    for(let i=0;i<str.length;i++){ h = (h<<5) - h + str.charCodeAt(i); h |= 0; }
+    return Math.abs(h) || 1;
+  }
+  function loadMap(){ try{ return JSON.parse(localStorage.getItem('imageroom_shorturls')||'{}'); }catch(e){ return {}; } }
+  function saveMap(m){ localStorage.setItem('imageroom_shorturls', JSON.stringify(m)); }
+  function renderList(){
+    const map = loadMap();
+    const list = document.getElementById('suList');
+    const keys = Object.keys(map).reverse();
+    list.innerHTML = keys.length ? '' : '<li style="color:var(--border); background:none; border:none;">No links yet.</li>';
+    keys.slice(0,12).forEach(code=>{
+      const li = document.createElement('li');
+      li.innerHTML = `<span class="orig">${map[code]}</span><span class="short">imageroom.local/s/${code}</span>`;
+      list.appendChild(li);
+    });
+  }
+  document.getElementById('suGen').addEventListener('click', ()=>{
+    const url = document.getElementById('suInput').value.trim();
+    if(!url){ setStatus('suStatus','Enter a URL first.','error'); return; }
+    try{ new URL(url); }catch(e){ setStatus('suStatus','That does not look like a valid URL — include https://','error'); return; }
+    const code = hashString(url + Date.now()).toString(36).slice(0,7);
+    const map = loadMap();
+    map[code] = url;
+    saveMap(map);
+    const resultBox = document.getElementById('suResult');
+    resultBox.style.display = 'flex';
+    document.getElementById('suOut').textContent = 'imageroom.local/s/' + code;
+    setStatus('suStatus','Shortened — stored locally in this browser, not on a server.','done');
+    renderList();
+  });
+  document.getElementById('suCopy').addEventListener('click', ()=>{
+    const text = document.getElementById('suOut').textContent;
+    navigator.clipboard.writeText(text).then(()=> setStatus('suStatus','Copied to clipboard.','done'));
+  });
+  renderList();
+})();
+
+/* ---------------- 10 QR CODE ---------------- */
+(function(){
+  const holder = document.getElementById('qrHolder');
+  const dlBtn = document.getElementById('qrDownload');
+  function generate(){
+    const text = document.getElementById('qrText').value.trim();
+    if(!text){ setStatus('qrStatus','Enter some text or a URL first.','error'); return; }
+    if(typeof QRCode === 'undefined'){ setStatus('qrStatus','QR library failed to load — check your connection.','error'); return; }
+    setStatus('qrStatus','Encoding…','working');
+    holder.innerHTML = '';
+    const size = parseInt(document.getElementById('qrSize').value,10);
+    const level = document.getElementById('qrLevel').value;
+    try{
+      new QRCode(holder, {
+        text: text,
+        width: size, height: size,
+        colorDark: '#191c1d', colorLight: '#ffffff',
+        correctLevel: QRCode.CorrectLevel[level]
+      });
+      setTimeout(()=>{
+        dlBtn.disabled = false;
+        setStatus('qrStatus', `Done — ${size}×${size}px QR code.`, 'done');
+      }, 60);
+    }catch(err){
+      setStatus('qrStatus','Could not generate a QR code for that input.','error');
+    }
+  }
+  document.getElementById('qrGen').addEventListener('click', generate);
+  dlBtn.addEventListener('click', ()=>{
+    const canvas = holder.querySelector('canvas');
+    if(!canvas) return;
+    const a = document.createElement('a');
+    a.download = 'imageroom-qr.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  });
+  generate();
+})();
+</script>
+</body>
+</html>
