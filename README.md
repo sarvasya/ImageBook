@@ -18,9 +18,8 @@ A browser-native image & PDF toolkit. Everything runs client-side — no backend
 | 06 | **Remove BG** | Client-side background removal via `@imgly/background-removal` (downloads a ~40MB model on first run) |
 | 07 | **Vectorize** | Raster-to-SVG tracing with ImageTracer.js |
 | 08 | **PDF Merge** | Combine multiple PDFs, reorder before merging, via pdf-lib |
-| 09 | **Short URL** | Generates a short code for a URL — mapping is stored in this browser only, not a real redirect service |
-| 10 | **QR Code** | Encode text/URLs into a scannable QR code (qrcodejs) |
-| 11 | **History** | A local, cached log of actions across every tool above (see below) |
+| 09 | **QR Code** | Encode text/URLs into a scannable QR code (qrcodejs) |
+| 10 | **History** | A local, cached log of actions across every tool above (see below) |
 
 ## History (local cache)
 
